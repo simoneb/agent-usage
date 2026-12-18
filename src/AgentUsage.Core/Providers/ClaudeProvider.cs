@@ -19,9 +19,22 @@ public sealed partial class ClaudeProvider : IUsageProvider
     // Matches every limit line /usage prints, so new limit rows are picked up without a code change:
     //   "Current session: 0% used · resets Aug 15, 2:59am (Europe/Rome)"
     //   "Current week (all models): 93% used · resets Aug 15, 11:59am (Europe/Rome)"
-    [GeneratedRegex(@"^(Current (?:session|week[^:]*)):\s*(\d+)%\s*used(?:\s*[·-]\s*resets\s+(.+?))?\s*$",
+    // Since 2.1.35x the CLI puts a progress segment between the two on windows it can measure,
+    // and leaves it out on the rest, so any number of segments before "resets" is allowed:
+    //   "Current session: 1% used · 47m of 5h · resets Dec 19, 4:30am (Europe/Rome)"
+    //   "Current week (all models): 4% used · day 1 of 7 · resets Dec 25, 8pm (Europe/Rome)"
+    // The segment itself is not read: the window lengths it states are the ones WindowFor
+    // already knows, and the elapsed share is computed from the reset time.
+    [GeneratedRegex(
+        @"^(Current (?:session|week[^:]*)):\s*(\d+)%\s*used(?:\s*·(?!\s*resets\b)[^·\r\n]*?)*(?:\s*[·-]\s*resets\s+(.+?))?\s*$",
         RegexOptions.Multiline)]
     private static partial Regex LimitLine();
+
+    // The start of a limit line, whatever follows it. Counted against what LimitLine matched, so a
+    // layout change that breaks some rows and not others is an error rather than a panel that
+    // silently shows only the rows that still parse.
+    [GeneratedRegex(@"^Current (?:session|week[^:]*):", RegexOptions.Multiline)]
+    private static partial Regex LimitLabel();
 
     public async Task<AccountStatus> ProbeAsync(
         AccountConfig account, ProbeContext context, CancellationToken ct)
@@ -74,7 +87,7 @@ public sealed partial class ClaudeProvider : IUsageProvider
             }
 
             var limits = ParseLimits(cli.Result);
-            if (limits.Count == 0)
+            if (limits.Count == 0 || MissedRows(cli.Result, limits))
             {
                 // The text layout is not a stable contract. Fail loud rather than show a wrong number.
                 status.Error = "could not parse /usage output — CLI format may have changed";
@@ -121,6 +134,14 @@ public sealed partial class ClaudeProvider : IUsageProvider
 
         return rows;
     }
+
+    /// <summary>
+    /// True when the text holds limit lines that <see cref="ParseLimits"/> could not read. Showing
+    /// the rows that did parse and dropping the others is how a format change once left only the
+    /// Fable row on the panel, which looked like a working widget rather than a broken one.
+    /// </summary>
+    public static bool MissedRows(string usageText, IReadOnlyCollection<LimitRow> parsed) =>
+        LimitLabel().Count(usageText) > parsed.Count;
 
     /// <summary>
     /// How long a window runs. `/usage` never prints this, but it names the window, and the two

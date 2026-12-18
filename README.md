@@ -382,7 +382,8 @@ The version lives once, in `Directory.Build.props`, and the release workflow rew
 
 - The `/usage` text layout is not a stable contract. If the CLI changes it, the widget reports
   "could not parse" rather than showing a wrong number — see `ClaudeProvider.LimitLine()` for the
-  pattern to adjust.
+  pattern to adjust. That holds when only some rows stop matching too: the account shows the
+  error, not the rows that still parsed.
 - Codex's transcript records are internal, not a published contract, and are read on the same
   terms: a shape that stops matching produces an error, never a zero.
 - A Codex reading only refreshes when you use Codex. Left long enough, its window resets and the

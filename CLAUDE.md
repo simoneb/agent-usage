@@ -55,7 +55,8 @@ for a tray left-click, or `WM_KEYDOWN`/`VK_ESCAPE`) drives it exactly as the she
   No browser cookies, no credential files, no undocumented endpoints. This is the project's main
   design position; new providers that need any of those don't get added.
 - `ClaudeProvider` shells out to `claude -p "/usage" --output-format json` and parses the text
-  layout (`LimitLine()` is the regex that breaks when the CLI changes its output).
+  layout (`LimitLine()` is the regex that breaks when the CLI changes its output; `MissedRows()`
+  turns a partial break into an error instead of a panel missing some rows).
   `CodexProvider` reads the rate-limit records Codex writes into its own session transcript.
 - `Status.cs` holds the limit model. `LimitRow.Percent` is deliberately nullable: a count with no
   ceiling, or a window that already reset (`Expired`), cannot honestly produce a proportion, and
