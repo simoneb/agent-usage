@@ -37,6 +37,27 @@ public class ResetTimeTests
     }
 
     [Theory]
+    [InlineData("Jan 1, 2027, 8pm (Europe/Rome)", 20, 0)]
+    [InlineData("Jan 1, 2027, 7:59pm (Europe/Rome)", 19, 59)]
+    public void ReadsTheYearTheCliAddsWhenTheResetFallsInAnother(string text, int hour, int minute)
+    {
+        var december = new DateTime(2026, 12, 28, 19, 28, 0);
+
+        Assert.True(ResetTime.TryParse(text, december, out var at));
+        Assert.Equal(new DateTime(2027, 1, 1, hour, minute, 0), at);
+    }
+
+    [Fact]
+    public void DoesNotMoveAStatedYear()
+    {
+        // The rollover makes up for a missing year; a stamp that has one is not a year out.
+        var after = new DateTime(2027, 1, 5, 9, 0, 0);
+
+        Assert.True(ResetTime.TryParse("Jan 1, 2027, 8pm", after, out var at));
+        Assert.Equal(new DateTime(2027, 1, 1, 20, 0, 0), at);
+    }
+
+    [Theory]
     [InlineData("Aug 15, 1:30am", "in 1h")]
     [InlineData("Aug 15, 3:50am", "in 3h 20m")]
     [InlineData("Aug 15, 1am", "in 30m")]

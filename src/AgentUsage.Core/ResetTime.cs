@@ -14,14 +14,22 @@ public static class ResetTime
     /// <summary>Past this, a countdown stops being easier to read than the date.</summary>
     private static readonly TimeSpan CountdownHorizon = TimeSpan.FromHours(24);
 
-    // The CLI omits the minutes at the top of the hour ("3am", not "3:00am"), and never prints
-    // a year.
+    // The CLI omits the minutes at the top of the hour ("3am", not "3:00am"), and prints the year
+    // only when the reset falls in a different one: "Jan 1, 2027, 8pm" read in December.
     private static readonly string[] Formats =
     {
         "MMM d, h:mmtt",
         "MMM d, htt",
         "MMM d, H:mm",
         "MMM d, H",
+    };
+
+    private static readonly string[] FormatsWithYear =
+    {
+        "MMM d, yyyy, h:mmtt",
+        "MMM d, yyyy, htt",
+        "MMM d, yyyy, H:mm",
+        "MMM d, yyyy, H",
     };
 
     /// <summary>Drops the trailing zone the CLI appends, e.g. " (Europe/Rome)".</summary>
@@ -38,6 +46,13 @@ public static class ResetTime
             .Replace("am", "AM", StringComparison.OrdinalIgnoreCase)
             .Replace("pm", "PM", StringComparison.OrdinalIgnoreCase)
             .Trim();
+
+        // A stated year is taken as it is: the rollover below only makes up for a missing one.
+        if (DateTime.TryParseExact(core, FormatsWithYear, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out reset))
+        {
+            return true;
+        }
 
         if (!DateTime.TryParseExact(core, Formats, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var parsed))
