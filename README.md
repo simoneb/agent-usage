@@ -202,8 +202,8 @@ First run writes the config, and where depends on the platform's own convention:
   starting processes. Codex accounts are a file read and cost nothing.
 - `claudePath` — explicit path to the Claude CLI. `null` resolves from `PATH`.
 - `checkForUpdates` — whether to ask GitHub once a day whether a newer release exists. `false`
-  means the app makes no network requests of its own at all; the panel and the right-click menu
-  simply never mention updates.
+  means the app makes no network requests on its own at all. **Check for updates** in the
+  right-click menu still works, since that is you asking.
 - `autoUpdate` — whether finding a newer release should also install it, rather than waiting for
   you to click. Off by default: an app that replaces itself and restarts while you are reading it
   is a surprise, and the notice is one click either way. Ignored when `checkForUpdates` is off.
@@ -267,7 +267,9 @@ config, and session history all live there. A fresh profile starts empty.
 - **Right-click** the panel or the tray icon for: the running version, show panel, refresh, **Icon shows ▸**,
   always-on-top toggle, minimise, **Edit config…**, **Reload config**, exit. The first line is
   which build this is — `Agent Usage v0.9.0` — sitting directly above the update action when
-  there is one, so what you have and what is available read as one answer.
+  there is one, so what you have and what is available read as one answer. When there is none,
+  **Check for updates** takes its place: it asks GitHub right away instead of waiting for the daily
+  check. If there is an update the panel comes up offering it; if there is not, nothing changes.
 - Colours: green below 75%, amber below 90%, red at or above 90%. The taskbar progress bar
   uses the matching normal/paused/error state.
 - The title bar shows how stale the reading is — `just now`, `12s ago`, `3m ago` — and, when a
@@ -276,7 +278,7 @@ config, and session history all live there. A fresh profile starts empty.
   puts it in place of the running binary and restarts into it — no installer, no browser, no
   admin prompt, and nothing replaced unless the checksum matches. The tray menu carries the same
   action plus **Release notes…**. Set `autoUpdate` to `true` to have it happen without the click,
-  or `checkForUpdates` to `false` to switch the whole thing off.
+  or `checkForUpdates` to `false` to stop the daily check.
 - An account whose figures are older than the poll — which is the normal state of a Codex
   account — says so under its name: `Codex · measured 3h ago`.
 - Each limit is a line and a bar under it: the window on the left, then how it stands against the

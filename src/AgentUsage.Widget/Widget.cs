@@ -28,6 +28,7 @@ internal sealed class Widget : IDisposable
     private const int IdAutostart = 8;
     private const int IdGetUpdate = 9;
     private const int IdReleaseNotes = 10;
+    private const int IdCheckForUpdate = 11;
 
     // What the update notice in the title bar is currently saying, which is also what clicking
     // it does: install the release, or — once an attempt has failed — hand over to the browser.
@@ -65,6 +66,9 @@ internal sealed class Widget : IDisposable
     private volatile string? _updateTag;
     private int _checkingForUpdate;
     private int _updateState = UpdateNone;
+
+    // Set from the menu item until its answer is in, so that a find can bring the panel up.
+    private bool _updateCheckAsked;
     private int _installing;
     private RECT _noticeRect;
     private bool _noticeHovered;
@@ -316,6 +320,10 @@ internal sealed class Widget : IDisposable
 
             case WM_APP_UPDATE_DONE:
                 OnUpdateFinished((InstallResult)(int)wParam.ToInt64());
+                return IntPtr.Zero;
+
+            case WM_APP_UPDATE_CHECKED:
+                OnUpdateChecked();
                 return IntPtr.Zero;
 
             case WM_APP_SHOW:
@@ -577,6 +585,47 @@ internal sealed class Widget : IDisposable
     {
         if (!_config.CheckForUpdates) return;
         if (_lastUpdateCheck is DateTime last && DateTime.Now - last < Updates.CheckInterval) return;
+
+        RunUpdateCheck();
+    }
+
+    /// <summary>
+    /// The same check on demand. It ignores both the interval and `checkForUpdates`: that setting
+    /// is about what the app does on its own, and this is somebody asking. Like the daily check it
+    /// says nothing unless there is something to install.
+    /// </summary>
+    private void CheckForUpdateNow()
+    {
+        _updateCheckAsked = true;
+
+        // If the daily check happens to be in flight, its answer serves for this one too.
+        RunUpdateCheck();
+    }
+
+    private void OnUpdateChecked()
+    {
+        // The notice lives in the title bar, so an update somebody just asked about would go
+        // unseen with the panel hidden in the tray.
+        if (_updateCheckAsked && _updateState == UpdateAvailable) ShowPanel();
+        _updateCheckAsked = false;
+
+        AutoUpdateIfAsked();
+        InvalidateRect(_hwnd, IntPtr.Zero, false);
+        DwmInvalidateIconicBitmaps(_hwnd);
+    }
+
+    /// <summary>
+    /// Off by default: an app that replaces itself and restarts while you are reading it is a
+    /// surprise, and the notice is one click either way.
+    /// </summary>
+    private void AutoUpdateIfAsked()
+    {
+        if (_config.CheckForUpdates && _config.AutoUpdate && _updateState == UpdateAvailable)
+            StartUpdate();
+    }
+
+    private void RunUpdateCheck()
+    {
         if (Interlocked.Exchange(ref _checkingForUpdate, 1) == 1) return;
 
         _lastUpdateCheck = DateTime.Now;
@@ -602,7 +651,7 @@ internal sealed class Widget : IDisposable
                 Interlocked.Exchange(ref _checkingForUpdate, 0);
 
                 if (!_shutdown.IsCancellationRequested)
-                    PostMessageW(hwnd, WM_APP_REFRESHED, IntPtr.Zero, IntPtr.Zero);
+                    PostMessageW(hwnd, WM_APP_UPDATE_CHECKED, IntPtr.Zero, IntPtr.Zero);
             }
         });
     }
@@ -699,9 +748,7 @@ internal sealed class Widget : IDisposable
 
         MaybeCheckForUpdate();
 
-        // Off by default: an app that replaces itself and restarts while you are reading it is
-        // a surprise, and the notice is one click either way.
-        if (_config.AutoUpdate && _updateState == UpdateAvailable) StartUpdate();
+        AutoUpdateIfAsked();
 
         ResizeToContent();
         InvalidateRect(_hwnd, IntPtr.Zero, false);
@@ -1126,6 +1173,10 @@ internal sealed class Widget : IDisposable
 
                 AppendMenuW(menu, MF_STRING, new IntPtr(IdReleaseNotes), "Release notes…");
             }
+            else
+            {
+                AppendMenuW(menu, MF_STRING, new IntPtr(IdCheckForUpdate), "Check for updates");
+            }
 
             AppendMenuW(menu, MF_SEPARATOR, IntPtr.Zero, null);
 
@@ -1194,6 +1245,10 @@ internal sealed class Widget : IDisposable
                 // which is what clicking the notice in that state would do.
                 if (_updateState == UpdateFailed) _updateState = UpdateAvailable;
                 StartUpdate();
+                break;
+
+            case IdCheckForUpdate:
+                CheckForUpdateNow();
                 break;
 
             case IdReleaseNotes:

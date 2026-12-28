@@ -32,6 +32,9 @@ internal static class Native
     /// <summary>A second launch asking the running instance to bring its panel forward.</summary>
     public const uint WM_APP_SHOW = 0x8005;
 
+    // Posted by the update check when it ends, whatever it found.
+    public const uint WM_APP_UPDATE_CHECKED = 0x8006;
+
     /// <summary><c>AllowSetForegroundWindow</c>'s "any process", for handing focus rights on.</summary>
     public const uint ASFW_ANY = unchecked((uint)-1);
 
